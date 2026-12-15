@@ -23,6 +23,10 @@ async def async_setup_entry(
 
     await hass.config_entries.async_forward_entry_setups(config_entry, PLATFORMS)
 
+    # Register midnight scheduled poll.
+    for unsub in coordinator.register_polls():
+        config_entry.async_on_unload(unsub)
+
     async_setup_services(hass, config_entry)
 
 
