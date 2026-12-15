@@ -1,12 +1,13 @@
 """Coordinator for Smashrun."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 import logging
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_TOKEN
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.httpx_client import create_async_httpx_client
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant
+from homeassistant.helpers.event import async_track_time_change
+from homeassistant.helpers.httpx_client import get_async_client
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .api import (
@@ -17,7 +18,7 @@ from .api import (
     fetch_latest_run,
     prepare_map_data,
 )
-from .const import DOMAIN
+from .const import DOMAIN, POLL_HOURS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -35,9 +36,30 @@ class SmashrunCoordinator(DataUpdateCoordinator):
             update_interval=timedelta(hours=6),
             always_update=False,
         )
-        self.client = create_async_httpx_client(hass, timeout=30)
+        self.client = get_async_client(hass)
         self.smashrun_token = config_entry.data.get(CONF_TOKEN)
         self.run_count_offset = 0
+
+    def register_polls(self) -> list[CALLBACK_TYPE]:
+        """Register an ``async_track_time_change`` per POLL_HOUR."""
+
+        async def on_scheduled(now: datetime) -> None:
+            _LOGGER.debug("Scheduled poll fired at %s", now)
+            await self.async_refresh()
+
+        unsubs: list[CALLBACK_TYPE] = [
+            async_track_time_change(
+                self.hass,
+                on_scheduled,
+                hour=hour,
+                minute=0,
+                second=0,
+            )
+            for hour in POLL_HOURS
+        ]
+
+        return unsubs
+
 
     async def _async_update_data(self):
         """Fetch and process data from Smashrun API."""
