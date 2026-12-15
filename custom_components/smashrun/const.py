@@ -20,3 +20,5 @@ SMASHRUN_RUN_QUERY = SMASHRUN_ACCESS_TOKEN_QUERY
 SMASHRUN_TRAILING_URL = (
     "https://api.smashrun.com/v1/my/activities/search/briefs?fromDate="
 )
+
+POLL_HOURS = [0]
